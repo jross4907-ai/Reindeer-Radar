@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Reindeer Radar — North Pole GPS Tracker</title>
+  <style>
+    :root {
+      --bg: #08101c;
+      --card: #101b2e;
+      --card-border: #1e3152;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --cold: #38bdf8;
+      --warm: #f59e0b;
+      --hot: #f97316;
+      --boiling: #ef4444;
+      --found: #22c55e;
+      --gold: #fbbf24;
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #11223d 0%, var(--bg) 70%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      font-size: 1.75rem;
+      line-height: 1;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f8fafc;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 1.2rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Radar Stage */
+    .radar-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 20px 16px;
+      position: relative;
+    }
+
+    .radar-disc {
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      position: relative;
+      background:
+        radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(8, 16, 28, 0.92) 72%),
+        repeating-radial-gradient(circle, transparent 0, transparent 34px, rgba(148, 163, 184, 0.16) 35px);
+      border: 3px solid var(--accent);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.28), inset 0 0 24px rgba(56, 189, 248, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .radar-disc::before,
+    .radar-disc::after {
+      content: "";
+      position: absolute;
+      background: rgba(148, 163, 184, 0.18);
+    }
+
+    .radar-disc::before {
+      width: 100%;
+      height: 1px;
+    }
+
+    .radar-disc::after {
+      width: 1px;
+      height: 100%;
+    }
+
+    .radar-sweep {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(56, 189, 248, 0.38), rgba(56, 189, 248, 0) 55%);
+      animation: spinSweep 2.6s linear infinite;
+      pointer-events: none;
+    }
+
+    @keyframes spinSweep {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .radar-center {
+      position: relative;
+      z-index: 2;
+      background: rgba(8, 16, 28, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 50%;
+      width: 118px;
+      height: 118px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+    }
+
+    .distance-value {
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .distance-unit {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .temp-pill {
+      margin-top: 16px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--cold);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      transition: all 0.3s ease;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 12px;
+      background: #091220;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      overflow: hidden;
+      margin-top: 14px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 10%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #f59e0b, #ef4444, #22c55e);
+      transition: width 0.35s ease;
+    }
+
+    .status-line {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      min-height: 1.2em;
+    }
+
+    .clue-box {
+      margin-top: 12px;
+      width: 100%;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px dashed var(--card-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      line-height: 1.4;
+    }
+
+    .btn {
+      width: 100%;
+      min-height: 46px;
+      border-radius: 12px;
+      border: none;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0f172a;
+    }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+    }
+
+    /* Victory Banner */
+    .victory-card {
+      border: 2px solid var(--found);
+      background: linear-gradient(180deg, rgba(22, 163, 74, 0.22), rgba(16, 27, 46, 0.96));
+      text-align: center;
+    }
+
+    .victory-card h2 {
+      margin: 0 0 6px;
+      color: #4ade80;
+      font-size: 1.25rem;
+      letter-spacing: 0.04em;
+    }
+
+    .secret-box {
+      margin: 12px 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: #060d17;
+      border: 1px solid #22c55e;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #fef08a;
+      word-break: break-all;
+    }
+
+    /* Simulator */
+    .sim-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 28px;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.84);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-panel h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .field input,
+    .field textarea {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #08101c;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #08101c;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+
+    .toggle-row input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: #22c55e;
+    }
+
+    .char-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: rgba(34, 197, 94, 0.14);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    .char-badge.over {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+
+    .url-box {
+      width: 100%;
+      min-height: 62px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #060b14;
+      color: #38bdf8;
+      padding: 10px;
+      font-size: 0.8rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      word-break: break-all;
+      resize: none;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .error-text {
+      color: #f87171;
+      font-size: 0.82rem;
+      margin: 0;
+    }
+
+    .hint-text {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin: 0;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand" id="secretHeader" title="Reindeer Radar">
+        <span class="brand-icon">🦌</span>
+        <div>
+          <h1>Reindeer Radar</h1>
+          <p>North Pole Proximity Beacon</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="openSettingsBtn" aria-label="Organizer Settings" title="Organizer Settings">⚙️</button>
+    </header>
+
+    <!-- Victory Reveal Card -->
+    <section class="card victory-card hidden" id="victoryCard">
+      <h2>🎯 TARGET LOCKED!</h2>
+      <p style="margin: 0; font-size: 0.88rem; color: #dcfce7;">You found Rudolf's beacon! Copy this secret word into Goosechase:</p>
+      <div class="secret-box" id="secretOutput">RUDOLPH</div>
+      <button class="btn btn-gold" id="copySecretBtn">📋 Copy Secret Word</button>
+    </section>
+
+    <!-- Main Radar Card -->
+    <section class="card radar-stage">
+      <div class="radar-disc" id="radarDisc">
+        <div class="radar-sweep" id="radarSweep"></div>
+        <div class="radar-center">
+          <div class="distance-value" id="distanceDisplay">--</div>
+          <div class="distance-unit" id="unitDisplay">FEET AWAY</div>
+        </div>
+      </div>
+
+      <div class="temp-pill" id="tempPill">AWAITING GPS SIGNAL</div>
+
+      <div class="meter-track">
+        <div class="meter-fill" id="meterFill"></div>
+      </div>
+
+      <div class="status-line" id="statusLine">Tap Start Radar below to lock onto the North Pole signal.</div>
+
+      <div class="clue-box" id="clueDisplay">
+        Check your Goosechase mission description for clues to the hiding spot, then walk until the radar hits 0 ft!
+      </div>
+
+      <div style="width: 100%; margin-top: 14px;">
+        <button class="btn btn-primary" id="startGpsBtn">📡 Start Live GPS Radar</button>
+      </div>
+    </section>
+
+    <!-- Test / Indoor Simulator Card (only visible when not on a locked mission link, or toggled) -->
+    <section class="card" id="simCard">
+      <div class="sim-row">
+        <div class="sim-header">
+          <span>🧪 Indoor Test Slider (Organizer Preview)</span>
+          <span id="simFeetLabel">250 ft</span>
+        </div>
+        <input type="range" id="simSlider" min="0" max="500" value="250" />
+      </div>
+    </section>
+  </div>
+
+  <!-- PIN Lock Modal -->
+  <div class="modal-backdrop hidden" id="pinModal">
+    <div class="modal-panel">
+      <h2>🔒 Organizer Access Only</h2>
+      <p class="hint-text">Enter your 4-digit Organizer PIN to view target coordinates, change the secret word, or generate Goosechase links.</p>
+      <div class="field">
+        <label for="pinInput">Organizer PIN</label>
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="8" placeholder="••••" />
+      </div>
+      <p class="error-text hidden" id="pinError">Incorrect PIN. Try again.</p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="closePinBtn">Cancel</button>
+        <button class="btn btn-gold" id="submitPinBtn">Unlock Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Organizer Setup Modal -->
+  <div class="modal-backdrop hidden" id="setupModal">
+    <div class="modal-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>⚙️ Reindeer Radar Setup</h2>
+        <button class="icon-btn" id="closeSetupBtn" aria-label="Close">✕</button>
+      </div>
+
+      <button class="btn btn-primary" id="useCurrentGpsBtn">📍 Use My Current GPS Location</button>
+      <p class="hint-text" id="gpsCaptureStatus">Stand at the exact hiding spot and tap above to auto-fill coordinates.</p>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="latInput">Target Latitude</label>
+          <input type="number" id="latInput" step="any" placeholder="39.884200" />
+        </div>
+        <div class="field">
+          <label for="lngInput">Target Longitude</label>
+          <input type="number" id="lngInput" step="any" placeholder="-82.753500" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="radiusInput">Unlock Radius (Feet)</label>
+          <input type="number" id="radiusInput" min="10" max="300" value="30" />
+        </div>
+        <div class="field">
+          <label for="secretInput">Secret Word</label>
+          <input type="text" id="secretInput" maxlength="28" placeholder="RUDOLPH" />
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <strong>Put Clue in Goosechase (Ultra-Short Link)</strong>
+          <div class="hint-text">Keeps link ~85 chars so it always fits Goosechase's 255-char limit.</div>
+        </div>
+        <input type="checkbox" id="shortModeToggle" checked />
+      </div>
+
+      <div class="field hidden" id="clueFieldWrap">
+        <label for="clueInput">Optional On-Screen Clue (Keep Short)</label>
+        <input type="text" id="clueInput" maxlength="90" placeholder="Look near the big red sleigh..." />
+      </div>
+
+      <div class="char-badge" id="charCounterBadge">
+        <span>Goosechase Link Length</span>
+        <span id="charCountText">0 / 255 chars</span>
+      </div>
+
+      <textarea class="url-box" id="generatedUrlBox" readonly></textarea>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="applyPreviewBtn">Apply & Test</button>
+        <button class="btn btn-success" id="copyLinkBtn">🔗 Copy Mission Link</button>
+      </div>
+
+      <hr style="border: 0; border-top: 1px solid #1e293b; width: 100%; margin: 4px 0;" />
+
+      <div class="field">
+        <label for="newPinInput">Change Organizer PIN (Saved on This Device)</label>
+        <div class="btn-row">
+          <input type="password" id="newPinInput" inputmode="numeric" maxlength="8" placeholder="New PIN (e.g. 1225)" />
+          <button class="btn btn-secondary" id="savePinBtn">Update PIN</button>
+        </div>
+        <p class="hint-text" id="pinSaveStatus">Default PIN is 1225.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_CFG_KEY = "jrg_reindeer_radar_v2_cfg";
+      const STORAGE_PIN_KEY = "jrg_reindeer_radar_v2_pin";
+      const DEFAULT_PIN = "1225";
+      const XOR_KEY = "NORTHPOLE26";
+
+      // Pure-JS deterministic hash so PIN works identically on file://, iOS Safari, and GitHub Pages
+      function hashPin(str) {
+        let h1 = 0xdeadbeef ^ str.length;
+        let h2 = 0x41c6ce57 ^ str.length;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+      }
+
+      function getStoredPinHash() {
+        try {
+          return localStorage.getItem(STORAGE_PIN_KEY) || hashPin(DEFAULT_PIN);
+        } catch (e) {
+          return hashPin(DEFAULT_PIN);
+        }
+      }
+
+      function xorEncode(plain) {
+        let out = "";
+        for (let i = 0; i < plain.length; i++) {
+          const code = plain.charCodeAt(i) ^ XOR_KEY.charCodeAt(i % XOR_KEY.length);
+          out += String.fromCharCode(code);
+        }
+        return btoa(out).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function xorDecode(encoded) {
+        try {
+          let b64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          const raw = atob(b64);
+          let out = "";
+          for (let i = 0; i < raw.length; i++) {
+            const code = raw.charCodeAt(i) ^ XOR_KEY.charCodeAt(i % XOR_KEY.length);
+            out += String.fromCharCode(code);
+          }
+          return out;
+        } catch (e) {
+          return "";
+        }
+      }
+
+      const defaultState = {
+        lat: 39.8842,
+        lng: -82.7535,
+        radiusFt: 30,
+        secret: "RUDOLPH",
+        clue: ""
+      };
+
+      let state = { ...defaultState };
+      let isMissionLink = false;
+      let watchId = null;
+      let unlocked = false;
+      let headerTapCount = 0;
+      let headerTapTimer = null;
+
+      function loadInitialState() {
+        const params = new URLSearchParams(window.location.search);
+        const compactParam = params.get("r");
+        if (compactParam) {
+          const decoded = xorDecode(compactParam);
+          const parts = decoded.split("|");
+          if (parts.length >= 4 && !isNaN(parseFloat(parts[0])) && !isNaN(parseFloat(parts[1]))) {
+            state.lat = parseFloat(parts[0]);
+            state.lng = parseFloat(parts[1]);
+            state.radiusFt = Math.max(5, parseInt(parts[2], 10) || 30);
+            state.secret = parts[3] || "RUDOLPH";
+            state.clue = parts[4] || "";
+            isMissionLink = true;
+            return;
+          }
+        }
+
+        try {
+          const saved = localStorage.getItem(STORAGE_CFG_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            state = { ...defaultState, ...parsed };
+          }
+        } catch (e) {
+          // Ignore storage error
+        }
+      }
+
+      function saveLocalState() {
+        try {
+          localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage error
+        }
+      }
+
+      function haversineFeet(lat1, lon1, lat2, lon2) {
+        const R = 20902231; // Earth radius in feet
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLon = toRad(lon2 - lon1);
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      }
+
+      // DOM elements
+      const openSettingsBtn = document.getElementById("openSettingsBtn");
+      const secretHeader = document.getElementById("secretHeader");
+      const simCard = document.getElementById("simCard");
+      const simSlider = document.getElementById("simSlider");
+      const simFeetLabel = document.getElementById("simFeetLabel");
+      const distanceDisplay = document.getElementById("distanceDisplay");
+      const unitDisplay = document.getElementById("unitDisplay");
+      const tempPill = document.getElementById("tempPill");
+      const meterFill = document.getElementById("meterFill");
+      const radarDisc = document.getElementById("radarDisc");
+      const statusLine = document.getElementById("statusLine");
+      const clueDisplay = document.getElementById("clueDisplay");
+      const startGpsBtn = document.getElementById("startGpsBtn");
+      const victoryCard = document.getElementById("victoryCard");
+      const secretOutput = document.getElementById("secretOutput");
+      const copySecretBtn = document.getElementById("copySecretBtn");
+
+      // Modals
+      const pinModal = document.getElementById("pinModal");
+      const pinInput = document.getElementById("pinInput");
+      const pinError = document.getElementById("pinError");
+      const closePinBtn = document.getElementById("closePinBtn");
+      const submitPinBtn = document.getElementById("submitPinBtn");
+
+      const setupModal = document.getElementById("setupModal");
+      const closeSetupBtn = document.getElementById("closeSetupBtn");
+      const useCurrentGpsBtn = document.getElementById("useCurrentGpsBtn");
+      const gpsCaptureStatus = document.getElementById("gpsCaptureStatus");
+      const latInput = document.getElementById("latInput");
+      const lngInput = document.getElementById("lngInput");
+      const radiusInput = document.getElementById("radiusInput");
+      const secretInput = document.getElementById("secretInput");
+      const shortModeToggle = document.getElementById("shortModeToggle");
+      const clueFieldWrap = document.getElementById("clueFieldWrap");
+      const clueInput = document.getElementById("clueInput");
+      const charCounterBadge = document.getElementById("charCounterBadge");
+      const charCountText = document.getElementById("charCountText");
+      const generatedUrlBox = document.getElementById("generatedUrlBox");
+      const applyPreviewBtn = document.getElementById("applyPreviewBtn");
+      const copyLinkBtn = document.getElementById("copyLinkBtn");
+      const newPinInput = document.getElementById("newPinInput");
+      const savePinBtn = document.getElementById("savePinBtn");
+      const pinSaveStatus = document.getElementById("pinSaveStatus");
+
+      function updateClueUI() {
+        if (state.clue && state.clue.trim().length > 0) {
+          clueDisplay.textContent = "Clue: " + state.clue.trim();
+        } else {
+          clueDisplay.textContent =
+            "Check your Goosechase mission description for clues to the hiding spot, then walk until the radar locks on!";
+        }
+      }
+
+      function updateRadarDistance(feet, accuracyFeet) {
+        const rounded = Math.max(0, Math.round(feet));
+        if (rounded >= 5280) {
+          distanceDisplay.textContent = (rounded / 5280).toFixed(2);
+          unitDisplay.textContent = "MILES AWAY";
+        } else {
+          distanceDisplay.textContent = rounded;
+          unitDisplay.textContent = "FEET AWAY";
+        }
+
+        const radius = state.radiusFt || 30;
+        let label = "🧊 FREEZING COLD";
+        let color = "#38bdf8";
+        let pct = 12;
+
+        if (rounded <= radius) {
+          label = "🎯 TARGET FOUND!";
+          color = "#22c55e";
+          pct = 100;
+        } else if (rounded <= radius * 2.5) {
+          label = "🔥 SCORCHING HOT!";
+          color = "#ef4444";
+          pct = 88;
+        } else if (rounded <= radius * 5) {
+          label = "♨️ VERY HOT";
+          color = "#f97316";
+          pct = 72;
+        } else if (rounded <= radius * 10) {
+          label = "☀️ GETTING WARM";
+          color = "#f59e0b";
+          pct = 50;
+        } else if (rounded <= radius * 20) {
+          label = "❄️ CHILLY";
+          color = "#60a5fa";
+          pct = 28;
+        }
+
+        tempPill.textContent = label;
+        tempPill.style.color = color;
+        tempPill.style.borderColor = color;
+        tempPill.style.background = color + "24";
+        radarDisc.style.borderColor = color;
+        radarDisc.style.boxShadow = `0 0 28px ${color}55, inset 0 0 22px ${color}33`;
+        meterFill.style.width = pct + "%";
+
+        if (typeof accuracyFeet === "number") {
+          statusLine.textContent = `GPS Accuracy: ±${Math.round(accuracyFeet)} ft • Unlock Radius: ${radius} ft`;
+        }
+
+        if (rounded <= radius && !unlocked) {
+          unlocked = true;
+          secretOutput.textContent = state.secret.toUpperCase();
+          victoryCard.classList.remove("hidden");
+          if (navigator.vibrate) {
+            navigator.vibrate([120, 60, 120, 60, 240]);
+          }
+        }
+      }
+
+      function startLiveGps() {
+        if (!("geolocation" in navigator)) {
+          statusLine.textContent = "GPS is not supported on this browser.";
+          return;
+        }
+        startGpsBtn.textContent = "📡 Scanning North Pole Satellites...";
+        startGpsBtn.disabled = true;
+
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+        }
+
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            startGpsBtn.textContent = "🟢 Live GPS Active";
+            const distFt = haversineFeet(
+              pos.coords.latitude,
+              pos.coords.longitude,
+              state.lat,
+              state.lng
+            );
+            const accFt = pos.coords.accuracy ? pos.coords.accuracy * 3.28084 : null;
+            updateRadarDistance(distFt, accFt);
+          },
+          (err) => {
+            startGpsBtn.disabled = false;
+            startGpsBtn.textContent = "📡 Retry GPS Radar";
+            if (err.code === 1) {
+              statusLine.textContent = "Location permission blocked. Allow Location in Safari/Chrome settings.";
+            } else {
+              statusLine.textContent = "Unable to lock GPS signal. Step outside with a clear sky view.";
+            }
+          },
+          {
+            enableHighAccuracy: true,
+            maximumAge: 2000,
+            timeout: 15000
+          }
+        );
+      }
+
+      function buildMissionUrl() {
+        const latVal = parseFloat(latInput.value);
+        const lngVal = parseFloat(lngInput.value);
+        const latStr = isNaN(latVal) ? "39.884200" : latVal.toFixed(6);
+        const lngStr = isNaN(lngVal) ? "-82.753500" : lngVal.toFixed(6);
+        const radStr = Math.max(5, parseInt(radiusInput.value, 10) || 30);
+        const secStr = (secretInput.value.trim() || "RUDOLPH").toUpperCase().replace(/\|/g, "");
+        const includeClue = !shortModeToggle.checked;
+        const clueStr = includeClue ? clueInput.value.trim().replace(/\|/g, "") : "";
+
+        const payload = clueStr
+          ? `${latStr}|${lngStr}|${radStr}|${secStr}|${clueStr}`
+          : `${latStr}|${lngStr}|${radStr}|${secStr}`;
+
+        const token = xorEncode(payload);
+        const baseUrl = window.location.origin + window.location.pathname;
+        const fullUrl = `${baseUrl}?r=${token}`;
+
+        generatedUrlBox.value = fullUrl;
+        const len = fullUrl.length;
+        charCountText.textContent = `${len} / 255 chars`;
+        if (len > 255) {
+          charCounterBadge.classList.add("over");
+          copyLinkBtn.disabled = true;
+          copyLinkBtn.style.opacity = "0.5";
+        } else {
+          charCounterBadge.classList.remove("over");
+          copyLinkBtn.disabled = false;
+          copyLinkBtn.style.opacity = "1";
+        }
+      }
+
+      function openPinPrompt() {
+        pinInput.value = "";
+        pinError.classList.add("hidden");
+        pinModal.classList.remove("hidden");
+        setTimeout(() => pinInput.focus(), 80);
+      }
+
+      function openSetupModal() {
+        latInput.value = state.lat;
+        lngInput.value = state.lng;
+        radiusInput.value = state.radiusFt;
+        secretInput.value = state.secret;
+        clueInput.value = state.clue || "";
+        shortModeToggle.checked = !(state.clue && state.clue.trim().length > 0);
+        clueFieldWrap.classList.toggle("hidden", shortModeToggle.checked);
+        buildMissionUrl();
+        setupModal.classList.remove("hidden");
+      }
+
+      // Event listeners
+      openSettingsBtn.addEventListener("click", openPinPrompt);
+
+      secretHeader.addEventListener("click", () => {
+        headerTapCount++;
+        clearTimeout(headerTapTimer);
+        if (headerTapCount >= 5) {
+          headerTapCount = 0;
+          openPinPrompt();
+          return;
+        }
+        headerTapTimer = setTimeout(() => {
+          headerTapCount = 0;
+        }, 1400);
+      });
+
+      closePinBtn.addEventListener("click", () => pinModal.classList.add("hidden"));
+
+      submitPinBtn.addEventListener("click", () => {
+        const entered = pinInput.value.trim();
+        if (hashPin(entered) === getStoredPinHash()) {
+          pinModal.classList.add("hidden");
+          openSetupModal();
+        } else {
+          pinError.classList.remove("hidden");
+          pinInput.select();
+        }
+      });
+
+      pinInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") submitPinBtn.click();
+      });
+
+      closeSetupBtn.addEventListener("click", () => setupModal.classList.add("hidden"));
+
+      useCurrentGpsBtn.addEventListener("click", () => {
+        if (!("geolocation" in navigator)) {
+          gpsCaptureStatus.textContent = "Geolocation not supported on this device.";
+          return;
+        }
+        gpsCaptureStatus.textContent = "Acquiring high-accuracy GPS fix...";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            latInput.value = pos.coords.latitude.toFixed(6);
+            lngInput.value = pos.coords.longitude.toFixed(6);
+            const acc = pos.coords.accuracy ? Math.round(pos.coords.accuracy * 3.28084) : "?";
+            gpsCaptureStatus.textContent = `✅ Locked! Coordinates captured (±${acc} ft accuracy).`;
+            buildMissionUrl();
+          },
+          () => {
+            gpsCaptureStatus.textContent = "⚠️ Could not read GPS. Check browser location permissions.";
+          },
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        );
+      });
+
+      shortModeToggle.addEventListener("change", () => {
+        clueFieldWrap.classList.toggle("hidden", shortModeToggle.checked);
+        buildMissionUrl();
+      });
+
+      [latInput, lngInput, radiusInput, secretInput, clueInput].forEach((el) => {
+        el.addEventListener("input", buildMissionUrl);
+      });
+
+      applyPreviewBtn.addEventListener("click", () => {
+        const latVal = parseFloat(latInput.value);
+        const lngVal = parseFloat(lngInput.value);
+        if (!isNaN(latVal)) state.lat = latVal;
+        if (!isNaN(lngVal)) state.lng = lngVal;
+        state.radiusFt = Math.max(5, parseInt(radiusInput.value, 10) || 30);
+        state.secret = (secretInput.value.trim() || "RUDOLPH").toUpperCase();
+        state.clue = shortModeToggle.checked ? "" : clueInput.value.trim();
+        unlocked = false;
+        victoryCard.classList.add("hidden");
+        saveLocalState();
+        updateClueUI();
+        setupModal.classList.add("hidden");
+      });
+
+      copyLinkBtn.addEventListener("click", async () => {
+        buildMissionUrl();
+        if (generatedUrlBox.value.length > 255) return;
+        try {
+          await navigator.clipboard.writeText(generatedUrlBox.value);
+          copyLinkBtn.textContent = "✅ Copied!";
+          setTimeout(() => {
+            copyLinkBtn.textContent = "🔗 Copy Mission Link";
+          }, 1800);
+        } catch (e) {
+          generatedUrlBox.select();
+          document.execCommand("copy");
+        }
+      });
+
+      savePinBtn.addEventListener("click", () => {
+        const nextPin = newPinInput.value.trim();
+        if (nextPin.length < 4) {
+          pinSaveStatus.textContent = "PIN must be at least 4 digits.";
+          return;
+        }
+        try {
+          localStorage.setItem(STORAGE_PIN_KEY, hashPin(nextPin));
+          newPinInput.value = "";
+          pinSaveStatus.textContent = "✅ New PIN saved on this device!";
+        } catch (e) {
+          pinSaveStatus.textContent = "⚠️ Could not save PIN in private browsing.";
+        }
+      });
+
+      copySecretBtn.addEventListener("click", async () => {
+        const word = secretOutput.textContent;
+        try {
+          await navigator.clipboard.writeText(word);
+          copySecretBtn.textContent = "✅ Copied to Clipboard!";
+          setTimeout(() => {
+            copySecretBtn.textContent = "📋 Copy Secret Word";
+          }, 2000);
+        } catch (e) {
+          // Fallback selection
+        }
+      });
+
+      startGpsBtn.addEventListener("click", startLiveGps);
+
+      simSlider.addEventListener("input", () => {
+        const ft = parseInt(simSlider.value, 10);
+        simFeetLabel.textContent = `${ft} ft`;
+        unlocked = false;
+        victoryCard.classList.add("hidden");
+        updateRadarDistance(ft, 12);
+        statusLine.textContent = `Preview Mode • Simulated ${ft} ft from target`;
+      });
+
+      // Boot
+      loadInitialState();
+      updateClueUI();
+
+      if (isMissionLink) {
+        openSettingsBtn.classList.add("hidden");
+        simCard.classList.add("hidden");
+      }
+    })();
+  </script>
+</body>
+</html>
